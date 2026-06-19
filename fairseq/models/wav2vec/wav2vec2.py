@@ -888,9 +888,9 @@ class TransformerEncoder(nn.Module):
         for i, layer in enumerate(self.layers):
             dropout_probability = np.random.random()
             if not self.training or (dropout_probability > self.layerdrop):
-                x, z = layer(x, self_attn_padding_mask=padding_mask, need_weights=False)
+                x, z, transformation = layer(x, self_attn_padding_mask=padding_mask, need_weights=True, need_head_weights = True)
                 if tgt_layer is not None:
-                    layer_results.append((x, z))
+                    layer_results.append((x, z, transformation))
             if i == tgt_layer:
                 r = x
                 break
@@ -964,7 +964,8 @@ class TransformerSentenceEncoderLayer(nn.Module):
         x: torch.Tensor,
         self_attn_mask: torch.Tensor = None,
         self_attn_padding_mask: torch.Tensor = None,
-        need_weights: bool = False,
+        need_weights: bool = True,
+        need_head_weights: bool = True,
         att_args=None,
     ):
         """
@@ -975,12 +976,14 @@ class TransformerSentenceEncoderLayer(nn.Module):
 
         if self.layer_norm_first:
             x = self.self_attn_layer_norm(x)
-            x, attn = self.self_attn(
+            x, attn, transformation = self.self_attn(
                 query=x,
                 key=x,
                 value=x,
                 key_padding_mask=self_attn_padding_mask,
                 attn_mask=self_attn_mask,
+                need_weights = True,
+                need_head_weights = True,
             )
             x = self.dropout1(x)
             x = residual + x
@@ -993,11 +996,13 @@ class TransformerSentenceEncoderLayer(nn.Module):
             x = self.dropout3(x)
             x = residual + x
         else:
-            x, attn = self.self_attn(
+            x, attn, transformation = self.self_attn(
                 query=x,
                 key=x,
                 value=x,
                 key_padding_mask=self_attn_padding_mask,
+                need_weights = True,
+                need_head_weights = True,
             )
 
             x = self.dropout1(x)
@@ -1013,4 +1018,4 @@ class TransformerSentenceEncoderLayer(nn.Module):
             x = residual + x
             x = self.final_layer_norm(x)
 
-        return x, attn
+        return x, attn, transformation # x (layerwise representation, dim of 1024), attn (a tuple of layer output and headwise attention tensor), transformation (headwise representation)
