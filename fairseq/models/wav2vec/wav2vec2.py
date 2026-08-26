@@ -984,6 +984,7 @@ class TransformerSentenceEncoderLayer(nn.Module):
                 attn_mask=self_attn_mask,
                 need_weights = True,
                 need_head_weights = True,
+                need_transformation = True,
             )
             x = self.dropout1(x)
             x = residual + x
@@ -1003,6 +1004,7 @@ class TransformerSentenceEncoderLayer(nn.Module):
                 key_padding_mask=self_attn_padding_mask,
                 need_weights = True,
                 need_head_weights = True,
+                need_transformation = True,
             )
 
             x = self.dropout1(x)

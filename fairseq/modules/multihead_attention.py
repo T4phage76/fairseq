@@ -123,6 +123,7 @@ class MultiheadAttention(nn.Module):
         attn_mask: Optional[Tensor] = None,
         before_softmax: bool = False,
         need_head_weights: bool = True,
+        need_transformation: bool = False,
     ) -> Tuple[Tensor, Optional[Tensor], Optional[Tensor]]:
         """Input shape: Time x Batch x Channel
 
@@ -140,6 +141,10 @@ class MultiheadAttention(nn.Module):
             need_head_weights (bool, optional): return the attention
                 weights for each head. Implies *need_weights*. Default:
                 return the average attention weights over all heads.
+            need_transformation (bool, optional): also return the per-head
+                value projections (bsz*num_heads, src_len, head_dim) as a
+                3rd output. Default: False, preserving the 2-tuple return
+                used by every other caller.
         """
         if need_head_weights:
             need_weights = True
@@ -165,6 +170,8 @@ class MultiheadAttention(nn.Module):
             # A workaround for quantization to work. Otherwise JIT compilation
             # treats bias in linear module as method.
             and not torch.jit.is_scripting()
+            # this fast path can't return the per-head value projections
+            and not need_transformation
         ):
             assert key is not None and value is not None
             return F.multi_head_attention_forward(
@@ -382,6 +389,8 @@ class MultiheadAttention(nn.Module):
                 # average attention weights over heads
                 attn_weights = attn_weights.mean(dim=0)
 
+        if need_transformation:
+            return attn, attn_weights, v
         return attn, attn_weights
 
     @staticmethod
